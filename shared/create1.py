@@ -1,0 +1,31 @@
+from pyspark.sql import SparkSession
+from delta import configure_spark_with_delta_pip
+
+builder = SparkSession.builder \
+    .appName("DeltaAtlasDemo") \
+    .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension") \
+    .config("spark.sql.catalog.spark_catalog", "org.apache.spark.sql.delta.catalog.DeltaCatalog") \
+    .config("spark.sql.warehouse.dir", "/shared/spark-warehouse") \
+    .enableHiveSupport()
+
+spark = configure_spark_with_delta_pip(builder).getOrCreate()
+
+data = [("G001", "geneA", 1, 100), ("G002", "geneB", 101, 200)]
+columns = ["genome_id", "gene_name", "start_position", "end_position"]
+
+df = spark.createDataFrame(data, columns)
+df.write.format("delta").mode("overwrite").save("/shared/delta/genomic_table")
+
+# Register Delta table in embedded Hive metastore
+spark.sql("""
+CREATE TABLE IF NOT EXISTS genomic_table
+USING delta
+LOCATION '/shared/delta/genomic_table'
+""")
+
+# Query table via SQL
+spark.sql("SELECT * FROM genomic_table").show()
+
+print("✅ Delta table created and populated.")
+spark.stop()
+

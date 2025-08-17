@@ -1,0 +1,51 @@
+version: "3.8"
+
+services:
+  unitycatalog-backend:
+    image: unitycatalog/unitycatalog
+    container_name: unitycatalog-backend
+    ports:
+      - "8080:8080"   # expose backend on host port 8080
+        # environment: []
+      # Add any backend-specific env vars here if needed
+    networks:
+      unitycatalog-net:
+        aliases:
+          - server
+
+  unitycatalog-ui:
+    image: unitycatalog/unitycatalog-ui:main
+    container_name: unitycatalog-ui
+    ports:
+      - "3000:3000"     # expose UI on host port 3000 (UI listens on 80 inside container)
+    environment:
+      - HOST=0.0.0.0  # bind to all interfaces inside container
+      - REACT_APP_BACKEND_URL=http://unitycatalog-backend:8080
+    depends_on:
+      - unitycatalog-backend
+    networks:
+      - unitycatalog-net
+
+
+  spark:
+    build: ./spark
+    container_name: spark
+    ports:
+      - "8888:8888"
+    volumes:
+      - ./shared:/shared
+    environment:
+      # Remove HIVE_METASTORE_URI
+      - UNITY_CATALOG_ENDPOINT=http://unitycatalog-backend:8080
+      # Add any auth tokens/env vars needed for Unity Catalog
+    depends_on:
+      - unitycatalog-backend
+    networks:
+      - unitycatalog-net
+    tty: true
+    stdin_open: true
+
+networks:
+  unitycatalog-net:
+    driver: bridge
+
